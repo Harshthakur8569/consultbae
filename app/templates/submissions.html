@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>ConsultBae Candidate Platform</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            background: #f5f6fa;
+            color: #222;
+        }
+
+        header {
+            background: #1f2937;
+            color: white;
+            padding: 20px 30px;
+        }
+
+        header h1 {
+            margin: 0;
+        }
+
+        .container {
+            padding: 25px;
+            max-width: 1400px;
+            margin: auto;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .card h3 {
+            margin-top: 0;
+            color: #666;
+        }
+
+        .number {
+            font-size: 30px;
+            font-weight: bold;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+        }
+
+        th {
+            background: #f0f1f5;
+        }
+
+        button {
+            border: none;
+            padding: 8px 14px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .approve {
+            background: #16a34a;
+            color: white;
+        }
+
+        .reject {
+            background: #dc2626;
+            color: white;
+        }
+
+        .section {
+            margin-top: 30px;
+        }
+
+        .review {
+            background: white;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-radius: 10px;
+            border-left: 5px solid #f59e0b;
+        }
+
+        .review-actions {
+            margin-top: 15px;
+        }
+
+        .review-actions button {
+            margin-right: 10px;
+        }
+
+        .message {
+            margin: 15px 0;
+            padding: 10px;
+            border-radius: 5px;
+            background: #e0f2fe;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>ConsultBae Candidate Data Platform</h1>
+</header>
+
+<div class="container">
+
+    <div id="message"></div>
+
+    <div class="stats">
+
+        <div class="card">
+            <h3>Canonical People</h3>
+            <div class="number" id="totalPeople">-</div>
+        </div>
+
+        <div class="card">
+            <h3>Source Records</h3>
+            <div class="number" id="totalSources">-</div>
+        </div>
+
+        <div class="card">
+            <h3>Pending Reviews</h3>
+            <div class="number" id="pendingReviews">-</div>
+        </div>
+
+        <div class="card">
+            <h3>Approved Reviews</h3>
+            <div class="number" id="approvedReviews">-</div>
+        </div>
+
+    </div>
+
+
+    <div class="section">
+
+        <h2>Canonical Candidates</h2>
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>City</th>
+                    <th>Experience</th>
+                    <th>Sources</th>
+                </tr>
+            </thead>
+
+            <tbody id="peopleTable">
+            </tbody>
+
+        </table>
+
+    </div>
+
+
+    <div class="section">
+
+        <h2>Manual Review Queue</h2>
+
+        <div id="reviews">
+            Loading reviews...
+        </div>
+
+    </div>
+
+</div>
+
+
+<script>
+
+const API = "/api";
+
+
+async function loadStats() {
+
+    const response = await fetch(`${API}/stats`);
+
+    const data = await response.json();
+
+    document.getElementById("totalPeople").textContent =
+        data.total_people;
+
+    document.getElementById("totalSources").textContent =
+        data.total_source_records;
+
+    document.getElementById("pendingReviews").textContent =
+        data.pending_reviews;
+
+    document.getElementById("approvedReviews").textContent =
+        data.approved_reviews;
+}
+
+
+async function loadPeople() {
+
+    const response = await fetch(`${API}/people`);
+
+    const people = await response.json();
+
+    const table = document.getElementById("peopleTable");
+
+    table.innerHTML = "";
+
+    people.forEach(person => {
+
+        const row = document.createElement("tr");
+
+        row.innerHTML = `
+            <td>${person.id}</td>
+            <td>${person.name || ""}</td>
+            <td>${person.email || ""}</td>
+            <td>${person.phone || ""}</td>
+            <td>${person.city || ""}</td>
+            <td>${person.experience_years ?? ""}</td>
+            <td>${person.source_count}</td>
+        `;
+
+        table.appendChild(row);
+    });
+}
+
+
+async function loadReviews() {
+
+    const response = await fetch(`${API}/reviews`);
+
+    const reviews = await response.json();
+
+    const container = document.getElementById("reviews");
+
+    container.innerHTML = "";
+
+    if (reviews.length === 0) {
+
+        container.innerHTML =
+            "<p>No pending reviews.</p>";
+
+        return;
+    }
+
+    reviews.forEach(review => {
+
+        const div = document.createElement("div");
+
+        div.className = "review";
+
+        div.innerHTML = `
+            <h3>${review.candidate_name || "Unknown candidate"}</h3>
+
+            <p>
+                <strong>Source:</strong>
+                ${review.source_name}
+                row ${review.source_row}
+            </p>
+
+            <p>
+                <strong>Reason:</strong>
+                ${review.reason}
+            </p>
+
+            <p>
+                <strong>Confidence:</strong>
+                ${(review.confidence * 100).toFixed(0)}%
+            </p>
+
+            <p>
+                <strong>Possible Person ID:</strong>
+                ${review.matched_person_id ?? "None"}
+            </p>
+
+            <div class="review-actions">
+
+                <button
+                    class="approve"
+                    onclick="approveReview(${review.id})">
+                    Approve Match
+                </button>
+
+                <button
+                    class="reject"
+                    onclick="rejectReview(${review.id})">
+                    Reject Match
+                </button>
+
+            </div>
+        `;
+
+        container.appendChild(div);
+    });
+}
+
+
+async function approveReview(id) {
+
+    const response = await fetch(
+        `${API}/reviews/${id}/approve`,
+        {
+            method: "POST"
+        }
+    );
+
+    const data = await response.json();
+
+    showMessage(data.message);
+
+    await refresh();
+}
+
+
+async function rejectReview(id) {
+
+    const response = await fetch(
+        `${API}/reviews/${id}/reject`,
+        {
+            method: "POST"
+        }
+    );
+
+    const data = await response.json();
+
+    showMessage(data.message);
+
+    await refresh();
+}
+
+
+function showMessage(message) {
+
+    document.getElementById("message").innerHTML =
+        `<div class="message">${message}</div>`;
+
+}
+
+
+async function refresh() {
+
+    await loadStats();
+    await loadPeople();
+    await loadReviews();
+
+}
+
+
+refresh();
+
+</script>
+
+</body>
+</html>
